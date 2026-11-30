@@ -1,5 +1,5 @@
 import {attendance} from '../../availability.mjs';
-import {eventSlug,eventStart,eventEnd,tickets,candidates} from '../../catalogue.mjs';
+import {eventSlug,eventStart,eventEnd,tickets,candidates,slotDurations} from '../../catalogue.mjs';
 
 const quote = value => typeof value==='number' ? String(value) : "'"+value.replaceAll("'","''")+"'";
 const insert = (table,columns,values) => console.log('INSERT OR IGNORE INTO '+table+'('+columns+') VALUES('+values.map(quote).join(',')+');');
@@ -15,7 +15,7 @@ for (const [code,name,description,logo] of [
 for (const t of tickets) put('event_tickets','event_slug,id,plan,type,price',eventSlug,t.id,t.plan,t.type,t.price);
 for (const s of candidates(attendance)) {
   const start = Date.parse(s.date+'T'+s.time+':00+08:00')/1000;
-  const end = start+(['10:00','14:00'].includes(s.time)?180:120)*60;
+  const end = start+slotDurations[s.time]*60;
   put('event_slots','event_slug,id,date,time,starts_at,ends_at,team_mask,possible,available',
     eventSlug,s.id,s.date,s.time,start,end,s.teamMask,JSON.stringify(s.possible),JSON.stringify(s.available));
 }

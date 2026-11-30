@@ -14,7 +14,7 @@ async function api(action, details={}) {
   return data;
 }
 function showError(error) {
-  const messages = {UNAUTHORIZED:'管理密鑰無效。',UNCONFIGURED:'活動 API 尚未啟用。',TIME_CONFLICT:'該時段與其他開放或有占位的梯次重疊。',UNAVAILABLE:'請核對團隊出席、混搭組合及梯次狀態。',CAPACITY_LIMIT:'開放梯次的 A、B、C 共用名額須設為 10 人。',CAPACITY_CONFLICT:'名額不可少於目前已保留的人數。'};
+  const messages = {UNAUTHORIZED:'管理密鑰無效。',UNCONFIGURED:'活動 API 尚未啟用。',TIME_CONFLICT:'該時段與其他開放或有占位的梯次重疊。',UNAVAILABLE:'請核對團隊出席、混搭組合及梯次狀態。',CAPACITY_LIMIT:'開放梯次的 A、B、C 共用名額須設為 6 人。',CAPACITY_CONFLICT:'名額不可少於目前已保留的人數。'};
   notice.textContent = messages[error.message]||'操作未完成（'+error.message+'）。';
 }
 function fill(form,values) {

@@ -1,10 +1,9 @@
-import {eventSlug,plans,tickets,format,candidates,eligible} from './catalogue.mjs';
+import {eventSlug,plans,tickets,format,candidates,eligible,slotCapacity} from './catalogue.mjs';
 import {attendance} from './availability.mjs';
 import {apiOrigin,onlineBookingEnabled} from './config.mjs';
 
 const id = key => document.getElementById(key);
 const form = id('form'), date = id('date'), time = id('time'), submit = id('submit'), result = id('result');
-const slotCapacity = 10;
 const preview = {tickets,slots:candidates(attendance),mode:'preview'};
 let catalogue = preview, lastOrder, pending = false, fingerprint, access;
 const key = 'hana-event:'+eventSlug;
@@ -93,7 +92,8 @@ function update() {
   const slot = slots.find(s=>s.id===time.value);
   const connected = onlineBookingEnabled && catalogue.mode!=='preview';
   const hasTeam = slot&&selected.every(t=>slot.available.includes(t.plan));
-  id('slot-note').textContent = invalid?'請輸入 0 至 10 的整數人數。':count>slotCapacity?'每梯次最多 10 人，A、B、C 方案共用名額。':count&&!slots.length?'目前沒有相容梯次，請調整方案或人數。':
+  id('slot-note').textContent = invalid?`請輸入 0 至 ${slotCapacity} 的整數人數。`:
+    count>slotCapacity?`每梯次最多 ${slotCapacity} 人，A、B、C 方案共用名額。`:count&&!slots.length?'目前沒有相容梯次，請調整方案或人數。':
     slot?.status==='interest'?(hasTeam?'團隊與現場接待量仍待確認。請私訊官方 LINE 確認。':'所選方案涉及的合作團隊仍待確認。請私訊官方 LINE 確認。'):'';
   submit.disabled = invalid||count>slotCapacity||!slot||!connected||pending;
   submit.textContent = !connected?'線上報名 即將開放':slot?.status==='open'?

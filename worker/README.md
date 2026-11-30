@@ -18,7 +18,7 @@ node scripts/seed.mjs > .wrangler/activity-seed.sql
 npx wrangler@4.157.0 d1 execute DB --remote --config wrangler.test.toml --file .wrangler/activity-seed.sql
 ```
 
-先建立 `.wrangler` 資料夾再輸出 seed。使用本機驗收時，改用 `--local`，沿用測試範本的本機 ID。遷移順序是 `0013` → `0014` → `0015`。第一個建立活動資料表及名額 trigger，第二個保留舊的活動嘗試並加上 live 模式，第三個加付款診斷。三者只參照活動資料表。Seed 用 `INSERT OR IGNORE`，重跑會保留營運設定。初始候選梯次為意向、零可售名額，管理員須確認團隊與混搭後才開放該梯的 10 人。
+先建立 `.wrangler` 資料夾再輸出 seed。使用本機驗收時，改用 `--local`，沿用測試範本的本機 ID。依序執行 `0013` 至 `0016`，建立活動資料表、live 模式、付款診斷及六人容量限制。遷移只參照活動資料表。Seed 用 `INSERT OR IGNORE`，重跑會保留營運設定。初始候選梯次為意向、零可售名額。主辦方可先執行 `node scripts/launch-schedule.mjs` 檢查從團隊出席表選出的非重疊梯次。加 `--sql` 只產生更新梯次的 SQL，發布活動仍須另行操作。
 
 | 設定 | 測試 | 正式 |
 | --- | --- | --- |

@@ -15,7 +15,7 @@ const eventTime = '2099-12-06', slot = eventTime+'-10:00';
 const adminToken = 'x'.repeat(48), fakeSecret = 'test secret, never installed';
 const cart = [{id:'A1',quantity:1},{id:'A2',quantity:1},{id:'C3',quantity:1}];
 const booking = (options={}) => ({slot,lines:cart,...options});
-const seven = booking({lines:[{id:'A1',quantity:7}]});
+const three = booking({lines:[{id:'A1',quantity:3}]});
 function setup(migrate=true) {
   const DB = database({diagnostics:migrate});
   DB.sqlite.exec(execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/seed.mjs',import.meta.url))],{encoding:'utf8'}));
@@ -26,7 +26,7 @@ function setup(migrate=true) {
       'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{}),...extra},body:JSON.stringify({event,...body})}),env);
   }
   const admin = (action,body={}) => request('admin',{action,...body},adminToken);
-  const manageSlot = (props={}) => admin('slot',{date:eventTime,time:'10:00',teamMask:7,capacity:10,mixes:['A','B','C','AC'],status:'open',...props});
+  const manageSlot = (props={}) => admin('slot',{date:eventTime,time:'10:00',teamMask:7,capacity:6,mixes:['A','B','C','AC'],status:'open',...props});
   function webhook(order,kind='completed',overrides={},sentAt=Date.now(),signedWith=fakeSecret) {
     const payment = DB.sqlite.prepare('SELECT * FROM event_payment_attempts WHERE order_id=?').get(order.id);
     const eventName = 'creator_subscription.checkout.'+kind;
@@ -45,7 +45,7 @@ function addLiveMode(DB) {
 const token = char => char.repeat(64);
 const parse = async r=>[r.status,await r.json()];
 
-test('isolated event Worker shares ten places across A, B and C and exposes an authenticated aggregate only',async()=>{
+test('isolated event Worker shares six places across A, B and C and exposes an authenticated aggregate only',async()=>{
   const {DB,env} = setup();
   Object.assign(env,{EVENT_SITE_ORIGIN:api,FOCUS_SYNC_TOKEN:'f'.repeat(48)});
   const post = (path,body,access) => worker.fetch(new Request(api+path,{
@@ -56,12 +56,14 @@ test('isolated event Worker shares ten places across A, B and C and exposes an a
     action:'slot',date:eventTime,time:'10:00',teamMask:7,capacity,
     mixes:['A','B','C','ABC'],status:'open'
   },adminToken);
-  assert.equal((await manage(11)).status,409);
-  assert.equal((await manage(10)).status,200);
-  const cart = [{id:'A1',quantity:3},{id:'B2',quantity:3},{id:'C3',quantity:3}];
+  assert.equal((await manage(7)).status,409);
+  assert.equal((await manage(6)).status,200);
+  assert.throws(()=>DB.sqlite.prepare("UPDATE event_slots SET capacity=7 WHERE id=?").run(slot),/CAPACITY_LIMIT/);
+  assert.equal((await post('/api/event/orders',{slot,lines:[{id:'A1',quantity:4},{id:'B2',quantity:3}]},token('8'))).status,400);
+  const cart = [{id:'A1',quantity:2},{id:'B2',quantity:2},{id:'C3',quantity:1}];
   const {order} = await (await post('/api/event/orders',{slot,lines:cart},token('a'))).json();
-  assert.equal(order.quantity,9);
-  assert.equal(order.amount,16200);
+  assert.equal(order.quantity,5);
+  assert.equal(order.amount,9800);
   for (const ticket of ['A1','B2','C3']) {
     const [status,body] = await parse(await post('/api/event/orders',{slot,lines:[{id:ticket,quantity:2}]},token(ticket[0].toLowerCase()==='a'?'4':ticket[0].toLowerCase())));
     assert.equal(status,409);
@@ -72,8 +74,8 @@ test('isolated event Worker shares ten places across A, B and C and exposes an a
   const snapshotPath = '/api/focus/event-snapshot';
   assert.equal((await post(snapshotPath,{},adminToken)).status,401);
   const summary = await (await post(snapshotPath,{},env.FOCUS_SYNC_TOKEN)).json();
-  assert.equal(summary.slots.find(row=>row.id===slot).reserved,10);
-  assert.equal(summary.slots.find(row=>row.id===slot).capacity,10);
+  assert.equal(summary.slots.find(row=>row.id===slot).reserved,6);
+  assert.equal(summary.slots.find(row=>row.id===slot).capacity,6);
   assert.equal(JSON.stringify(summary).includes(order.id),false);
   assert.ok(!DB.sqlite.prepare('PRAGMA table_info(event_orders)').all().some(row=>['name','email'].includes(row.name)));
   assert.equal((await post('/payment/notify',{},adminToken)).status,404);
@@ -98,7 +100,7 @@ test('mixed tickets produce 6100, reject forged quote, enforce mix, and reserve 
   assert.equal((await manageSlot()).status,200);
   assert.equal((await parse(await request('orders',booking({quotedAmount:1}),token('1'))))[1].error,'PRICE_CHANGED');
   assert.equal((await parse(await request('orders',booking({lines:[{id:'A1',quantity:1},{id:'B1',quantity:1}]}),token('2'))))[1].error,'UNAVAILABLE');
-  assert.equal((await request('orders',seven,token('7'))).status,200);
+  assert.equal((await request('orders',three,token('7'))).status,200);
   const results = await Promise.all([request('orders',booking({amount:1}),token('a')),request('orders',booking(),token('b'))]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   const winner = results.findIndex(r=>r.status===200);
@@ -130,7 +132,7 @@ test('interest never occupies a slot; held promotion requires admin and all team
   assert.equal((await manageSlot({time:'13:00',mixes:['B']})).status,200);
   assert.equal((await parse(await manageSlot({time:'14:00',mixes:['A']})))[1].error,'TIME_CONFLICT');
   assert.equal((await admin('order',{id:order.id,status:'WAITING_PAYMENT',reason:'團隊確認'})).status,200);
-  assert.equal((await request('orders',seven,token('7'))).status,200);
+  assert.equal((await request('orders',three,token('7'))).status,200);
   assert.equal((await request('orders',booking(),token('c'))).status,409);
 });
 
@@ -157,7 +159,7 @@ test('signed checkout verifies money and mode, ignores browser returns, handles 
   const refund = {event:'creator_subscription.payment.refunded',sessionId:undefined,
     subscriptionId:session,orderId:'mock-refund',refundedAmount:6100,orderMerchantOrderNumber:order.id};
   const refundFailed = {...refund,event:'creator_subscription.payment.refund_failed',refundFailureReason:'test'};
-  assert.equal((await request('orders',seven,token('7'))).status,200);
+  assert.equal((await request('orders',three,token('7'))).status,200);
   assert.equal((await webhook(order,'completed',refundFailed)).status,200);
   assert.equal((await webhook(order,'completed',refundFailed)).status,200);
   assert.equal((await (await request('status',{id:order.id},access)).json()).order.status,'REFUND_PENDING');
@@ -221,7 +223,7 @@ test('missed checkout callback reconciles an authenticated charge once and retai
   const sessionId = 'sim_'+order.id;
   DB.sqlite.prepare("UPDATE event_payment_attempts SET mode='test',expires_at=0 WHERE order_id=?").run(order.id);
   Object.assign(env,{EVENT_MODE:'test',PORTALY_API_KEY:'pcs_test_fixture',EVENT_CHECKOUT_PAUSED:'true'});
-  assert.equal((await request('orders',seven,token('7'))).status,503);
+  assert.equal((await request('orders',three,token('7'))).status,503);
   let providerStatus = 'initiated', hasCharge = false;
   t.mock.method(globalThis,'fetch',async url=>{
     if (url.includes('/checkout-sessions/')) return Response.json({data:{sessionId,mode:'test',status:providerStatus,amount:6100,
@@ -259,6 +261,7 @@ test('live payments require production configuration and reject test callbacks a
   addLiveMode(DB);
   assert.deepEqual(readAttempt(),old);
   applyMigration(DB,'0015_payment_failure_diagnostics.sql');
+  applyMigration(DB,'0016_six_person_capacity.sql');
   Object.assign(env,{EVENT_MODE:'live',EVENT_ENVIRONMENT:'production',EVENT_PUBLIC_ORIGIN:api,PORTALY_API_KEY:'pcs_live_fixture',
     PORTALY_PHYSICAL_EVENT_APPROVED:'true',PORTALY_EVENT_PLAN_ID:'live-plan'});
   assert.equal((await request('catalogue',{},access)).status,503);
