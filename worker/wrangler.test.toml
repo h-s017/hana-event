@@ -1,0 +1,29 @@
+name = "hana-event-test"
+main = "src/index.mjs"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+EVENT_ENVIRONMENT = "test"
+EVENT_MODE = "test"
+EVENT_CHECKOUT_PAUSED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hana-event-test"
+# Local placeholder. Replace with the independent Cloudflare TEST D1 ID before deploy.
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[assets]
+directory = ".wrangler/event-test-assets"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[build]
+command = "node scripts/build-assets.mjs test"
+
+[triggers]
+crons = ["*/10 * * * *"]
