@@ -1,6 +1,8 @@
 export const eventSlug = 'heart-village';
 export const eventStart = '2026-12-15';
 export const eventEnd = '2027-01-31';
+export const slotCapacity = 6;
+export const slotDurations = {'10:00':180,'13:00':120,'14:00':180,'16:00':120};
 export const plans = {
   A: {name:'完整體驗', includes:'旗袍／長袍＋調香＋攝影', times:['10:00','14:00'], teams:7},
   B: {name:'氣味體驗', includes:'旗袍／長袍＋調香', times:['10:00','13:00','16:00'], teams:3},

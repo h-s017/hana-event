@@ -35,6 +35,7 @@ export function database({diagnostics=true}={}) {
   if (diagnostics) {
     migrate(db,'0014_event_live_payment.sql');
     migrate(db,'0015_payment_failure_diagnostics.sql');
+    migrate(db,'0016_six_person_capacity.sql');
   }
   return db;
 }

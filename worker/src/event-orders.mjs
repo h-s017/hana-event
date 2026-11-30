@@ -1,5 +1,5 @@
 import {equal,sha256,sql} from './shared.mjs';
-import {eventSlug,plans,eligible} from '../../catalogue.mjs';
+import {eventSlug,plans,eligible,slotCapacity,slotDurations} from '../../catalogue.mjs';
 import {livePortalyConfigured,portaly,signedPortalyEvent} from './portaly.mjs';
 
 const fail = code => { throw new Error(code); };
@@ -57,11 +57,11 @@ function inputLines(lines) {
   const unique = new Set();
   for (const line of lines) {
     if (!line||!validSlug(String(line.id).toLowerCase())||typeof line.id!=='string'||unique.has(line.id)||
-      !Number.isInteger(line.quantity)||line.quantity<1||line.quantity>20) fail('BAD_REQUEST');
+      !Number.isInteger(line.quantity)||line.quantity<1||line.quantity>slotCapacity) fail('BAD_REQUEST');
     unique.add(line.id);
   }
   const quantity = lines.reduce((n,line)=>n+line.quantity,0);
-  if (quantity>20) fail('BAD_REQUEST');
+  if (quantity>slotCapacity) fail('BAD_REQUEST');
   return quantity;
 }
 const clean = (value,max) => typeof value==='string'&&value.trim().length<=max?value.trim():'';
@@ -277,15 +277,14 @@ export async function reconcileEventOrders(env) {
   }
 }
 
-const allowedTimes = {'10:00':180,'13:00':120,'14:00':180,'16:00':120};
 function slotDefinition(date,time,teamMask) {
-  if (typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date)||!Object.hasOwn(allowedTimes,time)||
+  if (typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date)||!Object.hasOwn(slotDurations,time)||
     !Number.isInteger(teamMask)||teamMask<0||teamMask>7) fail('BAD_REQUEST');
   const day = new Date(date+'T12:00:00Z');
   if (!Number.isFinite(+day)||day.toISOString().slice(0,10)!==date||[1,6].includes(day.getUTCDay())) fail('BAD_REQUEST');
   const starts = Date.parse(date+'T'+time+':00+08:00')/1000;
   const possible = Object.keys(plans).filter(p=>plans[p].times.includes(time));
-  return {id:date+'-'+time,starts,ends:starts+allowedTimes[time]*60,possible,available:possible.filter(p=>(teamMask&plans[p].teams)===plans[p].teams)};
+  return {id:date+'-'+time,starts,ends:starts+slotDurations[time]*60,possible,available:possible.filter(p=>(teamMask&plans[p].teams)===plans[p].teams)};
 }
 function imageUrl(value) {
   if (!value) return '';
@@ -313,7 +312,7 @@ async function eventAdmin(db,d) {
     const slot = slotDefinition(d.date,d.time,d.teamMask);
     if (d.date<event.starts_on||d.date>event.ends_on||!['interest','open','closed'].includes(d.status)||
       !Number.isInteger(d.capacity)||d.capacity<0||d.capacity>100||!Array.isArray(d.mixes)||d.mixes.length>7) fail('BAD_REQUEST');
-    if (d.status==='open' && d.capacity!==10) fail('CAPACITY_LIMIT');
+    if (d.status==='open' && d.capacity!==slotCapacity) fail('CAPACITY_LIMIT');
     const mixes = [...new Set(d.mixes)];
     if (mixes.some(m=>typeof m!=='string'||!/^(A?B?C?)$/.test(m)||!m||![...m].every(p=>slot.available.includes(p)))
       || (d.status==='open'&&(!d.capacity||!mixes.length||slot.starts<=now()))) fail('UNAVAILABLE');

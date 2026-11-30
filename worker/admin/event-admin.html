@@ -11,7 +11,7 @@
 <form id="prices"><h2>票價</h2><label>票種 <select id="ticket" name="id"></select></label> <label>新臺幣 <input type="number" min="1" max="1000000" name="price" required></label> <button>儲存</button></form>
 <form id="slots"><h2>梯次與團隊出席</h2><label>現有梯次 <select id="slot"></select></label> <label>日期 <input name="date" type="date" required></label> <label>時間 <select name="time"><option>10:00</option><option>13:00</option><option>14:00</option><option>16:00</option></select></label>
 <fieldset><legend>合作團隊可出席</legend><label><input name="team" type="checkbox" value="1">鍾兒旗袍</label> <label><input name="team" type="checkbox" value="2">此域調香</label> <label><input name="team" type="checkbox" value="4">羊駝攝影</label></fieldset>
-<label>允許的方案組合 <input name="mixes" placeholder="例如 A,C,AC"></label> <label>總接待量 <input name="capacity" type="number" min="0" max="10" required></label>
+<label>允許的方案組合 <input name="mixes" placeholder="例如 A,C,AC"></label> <label>總接待量 <input name="capacity" type="number" min="0" max="6" required></label>
 <label>狀態 <select name="status"><option value="interest">預約意向</option><option value="open">可付款</option><option value="closed">關閉</option></select></label> <button>儲存</button></form>
 <h2>預約與付款紀錄</h2><p>進行中的付款與退款須以 Portaly 紀錄核對。退款處理狀態只記錄營運作業。</p><button id="refresh">重新載入</button><div id="orders"></div><button id="next" hidden>下一頁</button>
 </div></main></body></html>

@@ -16,7 +16,7 @@ const artifacts = resolve(process.env.EVENT_EVIDENCE||'test-results/hana-event')
 const DB = database();
 DB.sqlite.exec(execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/seed.mjs',import.meta.url))],{encoding:'utf8'}));
 DB.sqlite.exec(`UPDATE event_catalogue SET published=1;
-  UPDATE event_slots SET status='open',capacity=10,mixes='["A","B","C","AB","AC","BC","ABC"]' WHERE id='2026-12-18-10:00';`);
+  UPDATE event_slots SET status='open',capacity=6,mixes='["A","B","C","AB","AC","BC","ABC"]' WHERE id='2026-12-18-10:00';`);
 const secret = 'browser test fixture';
 const adminToken = 'qa'.repeat(24);
 const env = {DB,EVENT_MODE:'mock',PORTALY_CALLBACK_SECRET:secret,ADMIN_TOKEN:adminToken};
