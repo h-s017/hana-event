@@ -1,0 +1,32 @@
+name = "hana-event-production"
+main = "src/index.mjs"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[vars]
+EVENT_ENVIRONMENT = "production"
+EVENT_MODE = "disabled"
+EVENT_CHECKOUT_PAUSED = "true"
+PORTALY_LIVE_ENABLED = "false"
+PORTALY_PHYSICAL_EVENT_APPROVED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hana-event-production"
+# Replace with the independent Cloudflare PRODUCTION D1 ID after approval.
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "migrations"
+
+[assets]
+directory = ".wrangler/event-production-assets"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[build]
+command = "node scripts/build-assets.mjs production"
+
+[triggers]
+crons = ["*/10 * * * *"]

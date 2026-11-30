@@ -1,10 +1,9 @@
 import {eventSlug,plans,tickets,format,candidates,eligible} from './catalogue.mjs';
 import {attendance} from './availability.mjs';
-import {apiOrigin} from './config.mjs';
+import {apiOrigin,onlineBookingEnabled} from './config.mjs';
 
 const id = key => document.getElementById(key);
 const form = id('form'), date = id('date'), time = id('time'), submit = id('submit'), result = id('result');
-const onlineBookingEnabled = false;
 const slotCapacity = 10;
 const preview = {tickets,slots:candidates(attendance),mode:'preview'};
 let catalogue = preview, lastOrder, pending = false, fingerprint, access;
@@ -93,14 +92,12 @@ function update() {
   selectOptions(time,'請選擇時段',slots.filter(s=>s.date===date.value).map(s=>new Option(s.time+' · '+(!onlineBookingEnabled?'洽客服':s.status==='open'?'可預約':'預約意向'),s.id)));
   const slot = slots.find(s=>s.id===time.value);
   const connected = onlineBookingEnabled && catalogue.mode!=='preview';
-  id('contact').hidden = !connected||!slot;
-  id('name').required = connected&&!!slot;
-  id('email').required = connected&&!!slot;
   const hasTeam = slot&&selected.every(t=>slot.available.includes(t.plan));
   id('slot-note').textContent = invalid?'請輸入 0 至 10 的整數人數。':count>slotCapacity?'每梯次最多 10 人，A、B、C 方案共用名額。':count&&!slots.length?'目前沒有相容梯次，請調整方案或人數。':
     slot?.status==='interest'?(hasTeam?'團隊與現場接待量仍待確認。請私訊官方 LINE 確認。':'所選方案涉及的合作團隊仍待確認。請私訊官方 LINE 確認。'):'';
   submit.disabled = invalid||count>slotCapacity||!slot||!connected||pending;
-  submit.textContent = !connected?'線上報名 即將開放':slot?.status==='open'?'確認訂單並前往測試結帳':'送出預約意向';
+  submit.textContent = !connected?'線上報名 即將開放':slot?.status==='open'?
+    (catalogue.mode==='live'?'確認訂單並前往付款':'確認訂單並前往測試結帳'):'送出預約意向';
 }
 function message(str) {
   result.textContent = str;
@@ -146,7 +143,7 @@ form.addEventListener('submit',async e=>{
   e.preventDefault();
   if (!onlineBookingEnabled||pending||submit.disabled) return;
   const selected = lines();
-  const data = {slot:time.value,name:id('name').value,email:id('email').value,
+  const data = {slot:time.value,
     lines:selected.map(({id,quantity})=>({id,quantity})),quotedAmount:selected.reduce((n,l)=>n+l.price*l.quantity,0)};
   const selection = JSON.stringify(data);
   if (selection!==fingerprint) {
@@ -172,25 +169,10 @@ async function load() {
   if (apiOrigin) {
     try {
       catalogue = await api('catalogue',{});
-      id('booking-note').textContent = '此為測試站，請使用測試資料。待團隊確認的梯次只收預約意向，測試結帳不會扣款。';
+      id('booking-note').textContent = catalogue.mode==='live'?
+        '可付款梯次會在時段選單標示。其餘梯次可提交預約意向或使用官方 LINE。':
+        '此為測試站，請使用測試資料。待團隊確認的梯次只收預約意向，測試結帳不會扣款。';
       lastOrder = JSON.parse(sessionStorage.getItem(key)||'null');
-      const poster = document.querySelector('.hero img');
-      if (catalogue.event.poster_url) poster.src = catalogue.event.poster_url;
-      document.title = catalogue.event.title+'｜旗袍・調香・攝影';
-      const heading = document.querySelector('.hero h1');
-      if (heading.textContent!==catalogue.event.title) heading.textContent = catalogue.event.title;
-      const english = document.querySelector('.hero h3+p');
-      if (english.innerText.replace(/\s+/g,' ').toLowerCase()!==catalogue.event.english_title.toLowerCase()) {
-        english.textContent = catalogue.event.english_title.toUpperCase();
-      }
-      catalogue.partners.forEach(p=>{
-        const article = document.querySelector('[data-partner="'+CSS.escape(p.code)+'"]');
-        if (!article) return;
-        article.querySelector('h3').textContent = p.name;
-        if (p.code !== 'hineni') article.querySelector('p').textContent = p.description;
-        const mark = article.querySelector('img');
-        if (mark && p.logo_url) mark.src = p.logo_url;
-      });
       if (lastOrder) await orderAction('status');
     } catch {id('booking-note').textContent = '預約服務暫時無法連線。目前顯示梯次預覽。';}
   }
