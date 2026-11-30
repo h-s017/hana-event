@@ -33,7 +33,8 @@ export function portaly(env, fetcher=fetch) {
     async eventPlan() {
       if (!env.PORTALY_EVENT_PLAN_ID) fail('UNCONFIGURED');
       const plan = await api(basePath+'/plans/'+encodeURIComponent(env.PORTALY_EVENT_PLAN_ID));
-      if (!plan || plan.status!=='active'||plan.billingPeriod!=='one-time'||plan.pricingType!=='dynamic'||plan.currency!=='TWD') fail('UNCONFIGURED');
+      if (plan?.id!==env.PORTALY_EVENT_PLAN_ID || plan.status!=='active' || plan.billingPeriod!=='one-time' ||
+        plan.pricingType!=='dynamic' || plan.currency!=='TWD') fail('UNCONFIGURED');
       return plan;
     },
     createPaymentSession:session,

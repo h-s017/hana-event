@@ -38,6 +38,7 @@ npx wrangler@4.157.0 d1 execute DB --remote --config wrangler.test.toml --file .
 
 ## 驗收與對帳
 
+- 在 `worker/` 執行 `node --test test/event.test.mjs`。瀏覽器回歸使用 `node test/event-browser.mjs`，需有 Playwright 和 Chromium。可用 `EVENT_PLAYWRIGHT`、`EVENT_CHROMIUM` 指定本機安裝的位置。
 - 從測試前端建立混合票種。核對瀏覽器報價、`event_orders`、Portaly Session 金額與 `merchantOrderNumber`，以及 `event_payment_attempts` 的 Session、模式和付款結果。活動端不收集姓名、電話或 Email。
 - 成功入帳需經簽章的 `creator_subscription.checkout.completed`。簽章正確的 `active` 不改變訂單或付款。回呼核對 Session、模式、方案、幣別與金額。忽略未使用的事件種類。
 - 遺失通知用排程對帳。Session 和已入帳的 hosted subscription 需互相符合，購買紀錄須有付款時間與交易參考。只收到 `initiated`、查詢不符、未能證實已付或建立工作階段結果不明時，保留占位供核對。對帳不呼叫手動完成端點。

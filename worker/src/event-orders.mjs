@@ -169,6 +169,7 @@ function failureReason(value) {
   const reason = value.slice(0,256);
   if (/cancel|取消/i.test(reason)) return 'PAYMENT_CANCELLED';
   if (/declin|reject|拒絕|拒付/i.test(reason)) return 'CARD_DECLINED';
+  if (/\bcard[\s_-]+error\b|\b10003\b|卡片錯誤/i.test(reason)) return 'CARD_ERROR';
   if (/3d.?secure|authentication|驗證/i.test(reason)) return 'AUTHENTICATION_FAILED';
   if (/timeout|逾時/i.test(reason)) return 'PROVIDER_TIMEOUT';
   return 'PAYMENT_FAILED';
@@ -230,11 +231,15 @@ export async function reconcileEventOrders(env) {
   const rows = (await sql(db,`SELECT a.*,o.amount FROM event_payment_attempts a JOIN event_orders o ON o.id=a.order_id
     WHERE a.status='READY' AND a.expires_at<=unixepoch() AND a.mode=? ORDER BY a.updated_at LIMIT 20`,env.EVENT_MODE).all()).results;
   for (const a of rows) {
+    const checked = () => sql(db,"UPDATE event_payment_attempts SET updated_at=unixepoch() WHERE order_id=? AND status='READY'",a.order_id).run();
     try {
       const session = a.mode==='mock'?{status:'expired',amount:a.amount,merchantOrderNumber:a.order_id,
         mode:a.mode,sessionId:a.session_id,plan:{id:a.plan_id,currency:'TWD'}}:await portaly(env).getPaymentSession(a.session_id);
       if (session.merchantOrderNumber!==a.order_id || session.amount!==a.amount || session.mode!==a.mode ||
-        session.sessionId!==a.session_id || session.plan?.id!==a.plan_id || session.plan?.currency!=='TWD') continue;
+        session.sessionId!==a.session_id || session.plan?.id!==a.plan_id || session.plan?.currency!=='TWD') {
+        await checked();
+        continue;
+      }
       if (['expired','failed'].includes(session.status)) {
         const status = session.status==='expired'?'EXPIRED':'FAILED';
         await db.batch([
@@ -249,7 +254,10 @@ export async function reconcileEventOrders(env) {
         // Manual completion changes the session but generates no hosted subscription or charge.
         const charge = await portaly(env).getSubscription(a.session_id);
         if (charge.id!==a.session_id || charge.planId!==a.plan_id || charge.mode!==a.mode || charge.status!=='active' ||
-          charge.billingPeriod!=='one-time' || !charge.lastPaymentReference || !Number.isFinite(Date.parse(charge.lastChargedAt))) continue;
+          charge.billingPeriod!=='one-time' || !charge.lastPaymentReference || !Number.isFinite(Date.parse(charge.lastChargedAt))) {
+          await checked();
+          continue;
+        }
         await db.batch([
           sql(db,"UPDATE event_payment_attempts SET status='PAID',payment_reference=?,updated_at=unixepoch() WHERE order_id=? AND status='READY'",
             charge.lastPaymentReference,a.order_id),
@@ -261,10 +269,10 @@ export async function reconcileEventOrders(env) {
         ]);
       } else {
         // A provider-initiated or completed checkout requires reconciliation before releasing inventory.
-        await sql(db,"UPDATE event_payment_attempts SET updated_at=unixepoch() WHERE order_id=? AND status='READY'",a.order_id).run();
+        await checked();
       }
     } catch {
-      await sql(db,"UPDATE event_payment_attempts SET updated_at=unixepoch() WHERE order_id=? AND status='READY'",a.order_id).run();
+      await checked();
     }
   }
 }

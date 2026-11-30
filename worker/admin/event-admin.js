@@ -4,7 +4,7 @@ const notice = byId('notice');
 let token, catalogue, offset = 0;
 const states = {INTEREST:'待團隊確認',WAITING_PAYMENT:'待付款',PROCESSING:'付款處理中',PAID:'已付款',
   CONFIRMED:'已確認預約',CANCELLED:'已取消',FAILED:'付款失敗',REFUND_PENDING:'退款處理中',REFUNDED:'已退款'};
-const failureLabels = {PAYMENT_FAILED:'金流未完成付款',PAYMENT_CANCELLED:'結帳取消',CARD_DECLINED:'發卡行拒付',
+const failureLabels = {PAYMENT_FAILED:'金流未完成付款',PAYMENT_CANCELLED:'結帳取消',CARD_DECLINED:'發卡行拒付',CARD_ERROR:'卡片交易錯誤',
   AUTHENTICATION_FAILED:'付款驗證失敗',PROVIDER_TIMEOUT:'金流處理逾時'};
 async function api(action, details={}) {
   const response = await fetch('/api/event/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
