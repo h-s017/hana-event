@@ -95,8 +95,9 @@ function update() {
   id('slot-note').textContent = invalid?`請輸入 0 至 ${slotCapacity} 的整數人數。`:
     count>slotCapacity?`每梯次最多 ${slotCapacity} 人，A、B、C 方案共用名額。`:count&&!slots.length?'目前沒有相容梯次，請調整方案或人數。':
     slot?.status==='interest'?(hasTeam?'團隊與現場接待量仍待確認。請私訊官方 LINE 確認。':'所選方案涉及的合作團隊仍待確認。請私訊官方 LINE 確認。'):'';
-  submit.disabled = invalid||count>slotCapacity||!slot||!connected||pending;
-  submit.textContent = !connected?'線上報名 即將開放':slot?.status==='open'?
+  const checkoutPaused = catalogue.checkoutPaused&&slot?.status==='open';
+  submit.disabled = invalid||count>slotCapacity||!slot||!connected||pending||checkoutPaused;
+  submit.textContent = !connected?'線上報名 即將開放':checkoutPaused?'付款暫停，請洽官方 LINE':slot?.status==='open'?
     (catalogue.mode==='live'?'確認訂單並前往付款':'確認訂單並前往測試結帳'):'送出預約意向';
 }
 function message(str) {
@@ -169,6 +170,7 @@ async function load() {
   if (apiOrigin) {
     try {
       catalogue = await api('catalogue',{});
+      id('pay-order').textContent = catalogue.mode==='live'?'繼續付款':'繼續測試結帳';
       id('booking-note').textContent = catalogue.mode==='live'?
         '可付款梯次會在時段選單標示。其餘梯次可提交預約意向或使用官方 LINE。':
         '此為測試站，請使用測試資料。待團隊確認的梯次只收預約意向，測試結帳不會扣款。';
