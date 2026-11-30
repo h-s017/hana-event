@@ -32,8 +32,10 @@ const server = createServer(async (req,res)=>{
       res.writeHead(response.status,Object.fromEntries(response.headers)).end(await response.text());
       return;
     }
-    if (path==='/config.mjs'&&connected) {
-      res.writeHead(200,{'Content-Type':'text/javascript'}).end('export const apiOrigin = location.origin; export const onlineBookingEnabled = true;');
+    if (path==='/config.mjs') {
+      res.writeHead(200,{'Content-Type':'text/javascript'}).end(connected?
+        'export const apiOrigin = location.origin; export const onlineBookingEnabled = true;':
+        'export const apiOrigin = ""; export const onlineBookingEnabled = false;');
       return;
     }
     const isAdmin = ['/event-admin.html','/event-admin.js','/admin.css'].includes(path);

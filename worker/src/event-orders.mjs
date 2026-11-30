@@ -382,9 +382,19 @@ export async function eventRequest(request,env) {
     const d = JSON.parse(raw);
     if (!d||typeof d!=='object'||Array.isArray(d)) fail('BAD_REQUEST');
     if (webhook) return reply({ok:true,...await handleWebhook(env,request,d)});
-    if (admin) return reply({ok:true,...await eventAdmin(env.DB,d)});
+    if (admin) {
+      if (d.action==='payment-readiness') {
+        const plan = await portaly(env).eventPlan();
+        const {event,slots} = await eventCatalogue(env.DB,eventSlug,true);
+        return reply({ok:true,mode:env.EVENT_MODE,paused:env.EVENT_CHECKOUT_PAUSED==='true',
+          published:Boolean(event.published),sellableSlots:slots.filter(s=>s.status==='open'&&s.starts_at>now()).length,
+          plan:{id:plan.id,currency:plan.currency}});
+      }
+      return reply({ok:true,...await eventAdmin(env.DB,d)});
+    }
     const slug = d.event || eventSlug;
-    if (operation==='catalogue') return reply({...await eventCatalogue(env.DB,slug),mode:env.EVENT_MODE});
+    if (operation==='catalogue') return reply({...await eventCatalogue(env.DB,slug),
+      mode:env.EVENT_MODE,checkoutPaused:env.EVENT_CHECKOUT_PAUSED==='true'});
     if (!/^[a-f0-9]{64}$/.test(token)) return reply({error:'UNAUTHORIZED'},401);
     const hash = await sha256(token);
     if (operation==='orders') return reply({order:await createEventOrder(env.DB,slug,hash,d,env.EVENT_CHECKOUT_PAUSED==='true')});
